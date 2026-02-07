@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockNotes</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #fff;
+      color: #202124;
+      min-height: 100vh;
+    }
+
+    /* ── Settings Panel ── */
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.3);
+      z-index: 1000;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .settings-overlay.open { display: block; opacity: 1; }
+
+    .settings-panel {
+      position: fixed;
+      top: 0;
+      right: -400px;
+      width: 380px;
+      max-width: 90vw;
+      height: 100vh;
+      background: #fff;
+      z-index: 1001;
+      box-shadow: -2px 0 12px rgba(0,0,0,0.15);
+      transition: right 0.25s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .settings-panel.open { right: 0; }
+
+    .settings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid #ebebeb;
+    }
+    .settings-header h2 { font-size: 18px; font-weight: 500; }
+    .settings-close {
+      background: none; border: none; cursor: pointer;
+      padding: 6px; border-radius: 50%; color: #5f6368;
+      font-size: 20px; line-height: 1;
+    }
+    .settings-close:hover { background: #f1f3f4; }
+
+    .settings-body { padding: 24px; flex: 1; overflow-y: auto; }
+    .settings-body p { font-size: 13px; color: #5f6368; margin-bottom: 20px; line-height: 1.5; }
+    .settings-body label {
+      display: block; font-size: 12px; font-weight: 500; color: #5f6368;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; margin-top: 16px;
+    }
+    .settings-body label:first-of-type { margin-top: 0; }
+    .settings-body input[type="text"] {
+      width: 100%; padding: 10px 12px; border: 1px solid #dadce0;
+      border-radius: 8px; font-size: 14px; outline: none; font-family: monospace;
+    }
+    .settings-body input[type="text"]:focus {
+      border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+    }
+    .settings-status { margin-top: 16px; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: none; }
+    .settings-status.success { display: block; background: #e6f4ea; color: #1e8e3e; }
+    .settings-status.error { display: block; background: #fce8e6; color: #d93025; }
+    .settings-save-btn {
+      margin-top: 20px; background: #1a73e8; color: #fff; border: none;
+      padding: 10px 24px; border-radius: 6px; font-size: 14px; font-weight: 500;
+      cursor: pointer; width: 100%;
+    }
+    .settings-save-btn:hover { background: #1557b0; }
+
+    /* ── Connection banner ── */
+    .connection-banner {
+      display: none; background: #fef7e0; border-bottom: 1px solid #f5e6b8;
+      padding: 10px 24px; font-size: 13px; color: #856404; text-align: center;
+    }
+    .connection-banner.show { display: block; }
+    .connection-banner a { color: #1a73e8; cursor: pointer; text-decoration: underline; }
+
+    /* ── Top-right settings gear (landing) ── */
+    .landing-settings {
+      position: fixed; top: 16px; right: 16px; background: none; border: none;
+      cursor: pointer; padding: 10px; border-radius: 50%; color: #5f6368; z-index: 10;
+    }
+    .landing-settings:hover { background: #f1f3f4; }
+    .landing-settings svg { width: 22px; height: 22px; fill: currentColor; display: block; }
+
+    /* ── Landing Page ── */
+    .landing {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; min-height: 100vh; padding: 20px;
+    }
+    .landing .logo { font-size: 64px; font-weight: 400; margin-bottom: 32px; letter-spacing: -2px; }
+    .landing .logo span:nth-child(1) { color: #4285f4; }
+    .landing .logo span:nth-child(2) { color: #ea4335; }
+    .landing .logo span:nth-child(3) { color: #fbbc04; }
+    .landing .logo span:nth-child(4) { color: #4285f4; }
+    .landing .logo span:nth-child(5) { color: #34a853; }
+    .landing .logo span:nth-child(6) { color: #ea4335; }
+    .landing .logo span:nth-child(7) { color: #4285f4; }
+    .landing .logo span:nth-child(8) { color: #fbbc04; }
+    .landing .logo span:nth-child(9) { color: #34a853; }
+    .landing .logo span:nth-child(10) { color: #ea4335; }
+
+    .search-container { width: 100%; max-width: 584px; position: relative; }
+    .search-box {
+      width: 100%; padding: 14px 52px 14px 20px; border: 1px solid #dfe1e5;
+      border-radius: 24px; font-size: 16px; outline: none;
+      transition: box-shadow 0.2s, border-color 0.2s; background: #fff;
+    }
+    .search-box:hover, .search-box:focus {
+      box-shadow: 0 1px 6px rgba(32,33,36,0.28); border-color: rgba(223,225,229,0);
+    }
+    .search-icon {
+      position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+      color: #9aa0a6; cursor: pointer;
+    }
+    .search-icon svg { width: 20px; height: 20px; fill: currentColor; }
+
+    .recent-tickers {
+      margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; max-width: 584px;
+    }
+    .recent-ticker {
+      padding: 6px 14px; background: #f8f9fa; border: 1px solid #f8f9fa;
+      border-radius: 16px; font-size: 13px; color: #3c4043; cursor: pointer;
+      text-transform: uppercase; font-weight: 500;
+    }
+    .recent-ticker:hover { background: #e8eaed; border-color: #dadce0; }
+
+    /* ── Results Page ── */
+    .results-page { display: none; min-height: 100vh; }
+    .results-page.active { display: flex; flex-direction: column; min-height: 100vh; }
+    .landing.hidden { display: none; }
+
+    /* Top bar */
+    .top-bar {
+      display: flex; align-items: center; padding: 10px 20px;
+      border-bottom: 1px solid #ebebeb; background: #fff;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .top-bar .mini-logo {
+      font-size: 22px; font-weight: 400; margin-right: 20px;
+      cursor: pointer; letter-spacing: -1px; white-space: nowrap;
+    }
+    .top-bar .mini-logo span:nth-child(1) { color: #4285f4; }
+    .top-bar .mini-logo span:nth-child(2) { color: #ea4335; }
+    .top-bar .mini-logo span:nth-child(3) { color: #fbbc04; }
+    .top-bar .mini-logo span:nth-child(4) { color: #4285f4; }
+    .top-bar .mini-logo span:nth-child(5) { color: #34a853; }
+    .top-bar .mini-logo span:nth-child(6) { color: #ea4335; }
+    .top-bar .mini-logo span:nth-child(7) { color: #4285f4; }
+    .top-bar .mini-logo span:nth-child(8) { color: #fbbc04; }
+    .top-bar .mini-logo span:nth-child(9) { color: #34a853; }
+    .top-bar .mini-logo span:nth-child(10) { color: #ea4335; }
+
+    .top-bar .search-container { max-width: 600px; flex: 1; }
+    .top-bar .search-box { padding: 10px 48px 10px 16px; font-size: 15px; border-radius: 22px; }
+
+    .save-status { margin-left: auto; font-size: 13px; color: #5f6368; padding-left: 16px; white-space: nowrap; }
+    .save-status.saving { color: #fbbc04; }
+    .save-status.saved { color: #34a853; }
+    .save-status.error { color: #ea4335; }
+
+    .settings-btn {
+      margin-left: 12px; background: none; border: none; cursor: pointer;
+      padding: 8px; border-radius: 50%; color: #5f6368;
+    }
+    .settings-btn:hover { background: #f1f3f4; }
+    .settings-btn svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+
+    /* ── Content: full height, sidebar + notes ── */
+    .content {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Left sidebar — fixed width, full height */
+    .sidebar {
+      width: 600px;
+      flex-shrink: 0;
+      border-right: 1px solid #ebebeb;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .info-card {
+      padding: 24px;
+      border-bottom: 1px solid #ebebeb;
+    }
+
+    .ticker-badge {
+      display: inline-block; background: #e8f0fe; color: #1a73e8;
+      padding: 4px 12px; border-radius: 6px; font-size: 22px;
+      font-weight: 600; letter-spacing: 1px; margin-bottom: 12px;
+    }
+
+    .company-name-display {
+      font-size: 16px; font-weight: 500; color: #202124; margin-bottom: 4px;
+      min-height: 22px;
+    }
+
+    .market-cap-display {
+      font-size: 14px; color: #5f6368; margin-bottom: 12px;
+      min-height: 20px;
+    }
+
+    .fetch-status {
+      font-size: 12px; color: #9aa0a6; font-style: italic;
+      margin-bottom: 8px; min-height: 16px;
+    }
+
+    .info-field { margin-bottom: 12px; }
+    .info-field label {
+      display: block; font-size: 11px; font-weight: 500; color: #5f6368;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;
+    }
+    .info-field input {
+      width: 100%; padding: 8px 10px; border: 1px solid transparent;
+      border-radius: 6px; font-size: 14px; color: #202124; background: #f8f9fa; outline: none;
+    }
+    .info-field input:hover { background: #f1f3f4; }
+    .info-field input:focus { background: #fff; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.1); }
+
+    .info-card .created-date {
+      font-size: 12px; color: #9aa0a6; margin-top: 8px;
+      padding-top: 12px; border-top: 1px solid #f1f3f4;
+    }
+
+    .delete-btn {
+      margin-top: 12px; background: none; border: 1px solid #dadce0; color: #ea4335;
+      padding: 8px 16px; border-radius: 6px; font-size: 13px;
+      cursor: pointer; width: 100%;
+    }
+    .delete-btn:hover { background: #fce8e6; border-color: #ea4335; }
+
+    /* All tickers */
+    .all-tickers {
+      padding: 16px 24px; flex: 1;
+    }
+    .all-tickers h3 {
+      font-size: 12px; font-weight: 500; color: #5f6368;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+    }
+    .ticker-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ticker-chip {
+      padding: 6px 14px; background: #f8f9fa; border: 1px solid #e8eaed;
+      border-radius: 16px; font-size: 13px; color: #3c4043; cursor: pointer;
+      text-transform: uppercase; font-weight: 500;
+    }
+    .ticker-chip:hover { background: #e8f0fe; border-color: #1a73e8; color: #1a73e8; }
+    .ticker-chip.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+
+    /* ── Notes area — fills remaining width and full height ── */
+    .notes-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .note-editor {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .note-toolbar {
+      padding: 8px 20px;
+      border-bottom: 1px solid #ebebeb;
+      display: flex;
+      gap: 4px;
+      background: #fafafa;
+      flex-shrink: 0;
+    }
+
+    .toolbar-btn {
+      background: none; border: none; padding: 6px 10px; border-radius: 4px;
+      cursor: pointer; font-size: 14px; color: #5f6368; font-weight: 600;
+    }
+    .toolbar-btn:hover { background: #e8eaed; color: #202124; }
+    .toolbar-btn.active { background: #d2e3fc; color: #1a73e8; }
+    .toolbar-sep { width: 1px; background: #dadce0; margin: 4px 6px; }
+    .font-size-select {
+      padding: 4px 6px; border: 1px solid #dadce0; border-radius: 4px;
+      font-size: 13px; color: #5f6368; background: #fff; cursor: pointer;
+      outline: none;
+    }
+    .font-size-select:hover { border-color: #bdc1c6; }
+    .font-size-select:focus { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.1); }
+    .toolbar-spacer { flex: 1; }
+    .save-btn {
+      background: #1a73e8; color: #fff; border: none; padding: 6px 18px;
+      border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: background 0.15s;
+    }
+    .save-btn:hover { background: #1557b0; }
+    .save-btn:active { background: #104a9e; }
+    .save-btn.saved { background: #34a853; }
+    .save-btn.error { background: #ea4335; }
+
+    .note-content {
+      flex: 1;
+      padding: 28px 36px;
+      font-size: 18px;
+      line-height: 1.8;
+      color: #202124;
+      outline: none;
+      overflow-y: auto;
+    }
+
+    .note-content:empty::before {
+      content: 'Start typing your notes about this stock...';
+      color: #bdc1c6;
+      font-size: 18px;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .content { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #ebebeb; }
+      .top-bar .mini-logo { display: none; }
+      .note-content { padding: 20px; font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Settings slide-out panel -->
+  <div class="settings-overlay" id="settingsOverlay" onclick="closeSettings()"></div>
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-header">
+      <h2>⚙️ Settings</h2>
+      <button class="settings-close" onclick="closeSettings()">&times;</button>
+    </div>
+    <div class="settings-body">
+      <p>Connect to Supabase to save your notes in the cloud. Find these in your Supabase dashboard under <strong>Connect → API Keys</strong>.</p>
+      <label for="supabaseUrl">Project URL</label>
+      <input type="text" id="supabaseUrl" placeholder="https://xxxxx.supabase.co">
+      <label for="supabaseKey">Anon Key (Legacy)</label>
+      <input type="text" id="supabaseKey" placeholder="eyJhbGciOiJIUzI1NiIs...">
+      <div class="settings-status" id="settingsStatus"></div>
+      <button class="settings-save-btn" onclick="saveSupabaseConfig()">Save &amp; Connect</button>
+    </div>
+  </div>
+
+  <!-- Connection banner -->
+  <div class="connection-banner" id="connectionBanner">
+    ⚠️ Not connected to Supabase — notes won't be saved. <a onclick="openSettings()">Configure in Settings →</a>
+  </div>
+
+  <!-- Landing Page -->
+  <div class="landing" id="landingPage">
+    <button class="landing-settings" onclick="openSettings()" title="Settings">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    </button>
+    <div class="logo">
+      <span>S</span><span>t</span><span>o</span><span>c</span><span>k</span><span>N</span><span>o</span><span>t</span><span>e</span><span>s</span>
+    </div>
+    <div class="search-container">
+      <input type="text" class="search-box" id="landingSearch" placeholder="Enter stock ticker (e.g. AAPL, TSLA, GRMOVER.NS)" autocomplete="off">
+      <div class="search-icon" onclick="performSearch(document.getElementById('landingSearch').value)">
+        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      </div>
+    </div>
+    <div class="recent-tickers" id="recentTickers"></div>
+  </div>
+
+  <!-- Results Page -->
+  <div class="results-page" id="resultsPage">
+    <div class="top-bar">
+      <div class="mini-logo" onclick="goHome()">
+        <span>S</span><span>t</span><span>o</span><span>c</span><span>k</span><span>N</span><span>o</span><span>t</span><span>e</span><span>s</span>
+      </div>
+      <div class="search-container">
+        <input type="text" class="search-box" id="topSearch" placeholder="Enter stock ticker..." autocomplete="off">
+        <div class="search-icon" onclick="performSearch(document.getElementById('topSearch').value)">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </div>
+      </div>
+      <div class="save-status" id="saveStatus"></div>
+      <button class="settings-btn" onclick="openSettings()" title="Settings">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
+    </div>
+
+    <div class="content">
+      <div class="sidebar">
+        <div class="info-card">
+          <div class="ticker-badge" id="tickerBadge">AAPL</div>
+          <div class="company-name-display" id="companyNameDisplay"></div>
+          <div class="market-cap-display" id="marketCapDisplay"></div>
+          <div class="fetch-status" id="fetchStatus"></div>
+
+          <div class="info-field">
+            <label>Company Name</label>
+            <input type="text" id="companyName" placeholder="Auto-fetched or type manually" oninput="debouncedSave()">
+          </div>
+          <div class="info-field">
+            <label>Market Cap</label>
+            <input type="text" id="marketCap" placeholder="Auto-fetched or type manually" oninput="debouncedSave()">
+          </div>
+          <div class="created-date" id="createdDate"></div>
+          <button class="delete-btn" onclick="deleteCurrentNote()">Delete this note</button>
+        </div>
+
+        <div class="all-tickers">
+          <h3>All Tickers</h3>
+          <div class="ticker-list" id="tickerList"></div>
+        </div>
+      </div>
+
+      <div class="notes-area">
+        <div class="note-editor">
+          <div class="note-toolbar">
+            <button class="toolbar-btn" onclick="execCmd('bold')" title="Bold"><b>B</b></button>
+            <button class="toolbar-btn" onclick="execCmd('italic')" title="Italic"><i>I</i></button>
+            <button class="toolbar-btn" onclick="execCmd('underline')" title="Underline"><u>U</u></button>
+            <div class="toolbar-sep"></div>
+            <button class="toolbar-btn" onclick="execCmd('insertUnorderedList')" title="Bullet List">&bull;</button>
+            <button class="toolbar-btn" onclick="execCmd('insertOrderedList')" title="Numbered List">1.</button>
+            <div class="toolbar-sep"></div>
+            <button class="toolbar-btn" onclick="execCmd('formatBlock', 'h2')" title="Heading">H</button>
+            <button class="toolbar-btn" onclick="execCmd('strikeThrough')" title="Strikethrough"><s>S</s></button>
+            <div class="toolbar-sep"></div>
+            <select class="font-size-select" id="fontSizeSelect" onchange="changeFontSize(this.value)" title="Font size">
+              <option value="14">14px</option>
+              <option value="16">16px</option>
+              <option value="18" selected>18px</option>
+              <option value="20">20px</option>
+              <option value="22">22px</option>
+              <option value="24">24px</option>
+              <option value="28">28px</option>
+            </select>
+            <div class="toolbar-spacer"></div>
+            <button class="save-btn" id="saveBtn" onclick="manualSave()" title="Save (Cmd+S)">Save</button>
+          </div>
+          <div class="note-content" id="noteContent" contenteditable="true" oninput="debouncedSave()"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase JS client (local file) -->
+  <script src="supabase.min.js"></script>
+  <script>
+    if (window.supabase) {
+      console.log('Supabase library loaded');
+      var _url = localStorage.getItem('supabase_url');
+      var _key = localStorage.getItem('supabase_key');
+      if (_url && _key) {
+        setTimeout(function() { initSupabase(_url, _key); }, 0);
+      }
+    } else {
+      console.warn('Supabase library failed to load');
+    }
+  </script>
+
+  <script>
+    // ── State ──
+    var supabaseClient = null;
+    var currentTicker = null;
+    var currentRecord = null;
+    var saveTimeout = null;
+    var supabaseReady = false;
+
+    // ── Init ──
+    (function init() {
+      updateConnectionBanner();
+      var url = localStorage.getItem('supabase_url');
+      var key = localStorage.getItem('supabase_key');
+      if (url) document.getElementById('supabaseUrl').value = url;
+      if (key) document.getElementById('supabaseKey').value = key;
+
+      document.getElementById('landingSearch').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') performSearch(e.target.value);
+      });
+      document.getElementById('topSearch').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') performSearch(e.target.value);
+      });
+
+      loadRecentTickers();
+    })();
+
+    // ── Connection banner ──
+    function updateConnectionBanner() {
+      var banner = document.getElementById('connectionBanner');
+      if (!supabaseReady) banner.classList.add('show');
+      else banner.classList.remove('show');
+    }
+
+    // ── Settings ──
+    function openSettings() {
+      document.getElementById('settingsOverlay').classList.add('open');
+      document.getElementById('settingsPanel').classList.add('open');
+    }
+    function closeSettings() {
+      document.getElementById('settingsOverlay').classList.remove('open');
+      document.getElementById('settingsPanel').classList.remove('open');
+    }
+    function showSettingsStatus(type, msg) {
+      var el = document.getElementById('settingsStatus');
+      el.className = 'settings-status ' + type;
+      el.textContent = msg;
+    }
+
+    // ── Supabase ──
+    function initSupabase(url, key) {
+      try {
+        supabaseClient = window.supabase.createClient(url, key);
+        supabaseReady = true;
+        updateConnectionBanner();
+        showSettingsStatus('success', '✓ Connected to Supabase');
+        loadRecentTickers();
+        loadAllTickers();
+      } catch (err) {
+        showSettingsStatus('error', 'Connection failed: ' + err.message);
+      }
+    }
+
+    function saveSupabaseConfig() {
+      var url = document.getElementById('supabaseUrl').value.trim();
+      var key = document.getElementById('supabaseKey').value.trim();
+      if (!url || !key) { showSettingsStatus('error', 'Please enter both fields.'); return; }
+      if (!window.supabase) { showSettingsStatus('error', 'Supabase library failed to load. Ensure supabase.min.js is present and refresh.'); return; }
+      localStorage.setItem('supabase_url', url);
+      localStorage.setItem('supabase_key', key);
+      initSupabase(url, key);
+      setTimeout(function() { if (supabaseReady) closeSettings(); }, 1000);
+    }
+
+    // ── Yahoo Finance data fetch ──
+    async function fetchStockInfo(ticker) {
+      var fetchStatusEl = document.getElementById('fetchStatus');
+      fetchStatusEl.textContent = 'Fetching data from Yahoo Finance...';
+
+      try {
+        // Try v8 chart endpoint via corsproxy.io
+        var yahooUrl = 'https://query2.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ticker) + '?interval=1d&range=1d';
+        var proxyUrl = 'https://corsproxy.io/?' + encodeURIComponent(yahooUrl);
+
+        var response = await fetch(proxyUrl);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+
+        var data = await response.json();
+        var meta = data.chart.result[0].meta;
+
+        var companyName = meta.shortName || meta.longName || '';
+        var currency = meta.currency || 'USD';
+        var price = meta.regularMarketPrice || 0;
+
+        // Display fetched info
+        document.getElementById('companyNameDisplay').textContent = companyName;
+
+        // Try to get market cap from v10 endpoint
+        try {
+          var summaryUrl = 'https://query2.finance.yahoo.com/v10/finance/quoteSummary/' + encodeURIComponent(ticker) + '?modules=price';
+          var summaryProxy = 'https://corsproxy.io/?' + encodeURIComponent(summaryUrl);
+          var summaryRes = await fetch(summaryProxy);
+
+          if (summaryRes.ok) {
+            var summaryData = await summaryRes.json();
+            var priceInfo = summaryData.quoteSummary.result[0].price;
+            var mcapRaw = priceInfo.marketCap ? priceInfo.marketCap.raw : null;
+
+            if (mcapRaw) {
+              // Convert to crores (1 crore = 10 million = 10,000,000)
+              var mcapInCrores;
+              if (currency === 'INR') {
+                mcapInCrores = mcapRaw / 10000000;
+              } else {
+                // Convert USD to INR (approximate rate)
+                mcapInCrores = (mcapRaw * 83) / 10000000;
+              }
+              var mcapFormatted = formatCrores(mcapInCrores);
+              document.getElementById('marketCapDisplay').textContent = '₹' + mcapFormatted + ' Cr';
+
+              // Auto-fill the editable fields if empty
+              if (!document.getElementById('marketCap').value) {
+                document.getElementById('marketCap').value = '₹' + mcapFormatted + ' Cr';
+                debouncedSave();
+              }
+            }
+          }
+        } catch(e) {
+          // v10 failed (crumb issue), that's ok
+          console.log('v10 quoteSummary not available:', e.message);
+        }
+
+        // Auto-fill company name if empty
+        if (companyName && !document.getElementById('companyName').value) {
+          document.getElementById('companyName').value = companyName;
+          debouncedSave();
+        }
+
+        fetchStatusEl.textContent = 'Data fetched ✓';
+        setTimeout(function() { fetchStatusEl.textContent = ''; }, 3000);
+
+      } catch (err) {
+        console.warn('Yahoo Finance fetch failed:', err);
+        fetchStatusEl.textContent = 'Could not fetch data (enter manually)';
+        setTimeout(function() { fetchStatusEl.textContent = ''; }, 5000);
+      }
+    }
+
+    function formatCrores(num) {
+      if (num >= 100000) return (num / 100000).toFixed(2) + ' Lakh';
+      if (num >= 1) return num.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return num.toFixed(2);
+    }
+
+    // ── Navigation ──
+    function goHome() {
+      document.getElementById('landingPage').classList.remove('hidden');
+      document.getElementById('resultsPage').classList.remove('active');
+      document.getElementById('landingSearch').value = '';
+      document.getElementById('landingSearch').focus();
+      loadRecentTickers();
+    }
+
+    // ── Search ──
+    async function performSearch(ticker) {
+      ticker = ticker.trim().toUpperCase();
+      if (!ticker) return;
+
+      if (!supabaseReady) {
+        openSettings();
+        showSettingsStatus('error', 'Please connect to Supabase first.');
+        return;
+      }
+
+      document.getElementById('landingPage').classList.add('hidden');
+      document.getElementById('resultsPage').classList.add('active');
+      document.getElementById('topSearch').value = ticker;
+
+      currentTicker = ticker;
+      document.getElementById('tickerBadge').textContent = ticker;
+      document.getElementById('companyNameDisplay').textContent = '';
+      document.getElementById('marketCapDisplay').textContent = '';
+      document.getElementById('fetchStatus').textContent = '';
+
+      addToRecent(ticker);
+
+      showSaveStatus('loading');
+      var result = await supabaseClient
+        .from('stock_notes')
+        .select('*')
+        .eq('ticker', ticker)
+        .maybeSingle();
+
+      if (result.error) {
+        showSaveStatus('error', 'Connection error');
+        console.error(result.error);
+        return;
+      }
+
+      if (result.data) {
+        currentRecord = result.data;
+        populateFields(result.data);
+        showSaveStatus('saved');
+      } else {
+        var insertResult = await supabaseClient
+          .from('stock_notes')
+          .insert({ ticker: ticker, company_name: '', notes: '', market_cap: '' })
+          .select()
+          .single();
+
+        if (insertResult.error) {
+          showSaveStatus('error', 'Could not create note');
+          console.error(insertResult.error);
+          return;
+        }
+
+        currentRecord = insertResult.data;
+        populateFields(insertResult.data);
+        showSaveStatus('saved', 'New note created');
+      }
+
+      // Fetch stock data from Yahoo Finance (non-blocking)
+      fetchStockInfo(ticker);
+      loadAllTickers();
+    }
+
+    function populateFields(data) {
+      document.getElementById('companyName').value = data.company_name || '';
+      document.getElementById('marketCap').value = data.market_cap || '';
+      document.getElementById('noteContent').innerHTML = data.notes || '';
+
+      // Show saved values in display area
+      if (data.company_name) document.getElementById('companyNameDisplay').textContent = data.company_name;
+      if (data.market_cap) document.getElementById('marketCapDisplay').textContent = data.market_cap;
+
+      document.getElementById('createdDate').textContent = data.created_at
+        ? 'Created: ' + new Date(data.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+        : '';
+    }
+
+    // ── Save ──
+    function debouncedSave() {
+      showSaveStatus('saving');
+      updateSaveBtn('saving');
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(saveNote, 800);
+    }
+
+    async function manualSave() {
+      clearTimeout(saveTimeout);
+      showSaveStatus('saving');
+      updateSaveBtn('saving');
+      await saveNote();
+    }
+
+    // Cmd+S / Ctrl+S keyboard shortcut
+    document.addEventListener('keydown', function(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        if (currentRecord) manualSave();
+      }
+    });
+
+    async function saveNote() {
+      if (!currentRecord || !supabaseClient) return;
+      var updates = {
+        company_name: document.getElementById('companyName').value,
+        market_cap: document.getElementById('marketCap').value,
+        notes: document.getElementById('noteContent').innerHTML,
+        updated_at: new Date().toISOString()
+      };
+      var result = await supabaseClient.from('stock_notes').update(updates).eq('id', currentRecord.id);
+      if (result.error) {
+        showSaveStatus('error', 'Save failed: ' + (result.error.message || result.error.code));
+        updateSaveBtn('error');
+        console.error('Save error:', result.error);
+      } else {
+        showSaveStatus('saved');
+        updateSaveBtn('saved');
+        Object.assign(currentRecord, updates);
+      }
+    }
+
+    function updateSaveBtn(state) {
+      var btn = document.getElementById('saveBtn');
+      if (!btn) return;
+      btn.className = 'save-btn';
+      if (state === 'saving') { btn.textContent = 'Saving...'; }
+      else if (state === 'saved') { btn.textContent = 'Saved ✓'; btn.classList.add('saved'); setTimeout(function() { btn.textContent = 'Save'; btn.className = 'save-btn'; }, 2000); }
+      else if (state === 'error') { btn.textContent = 'Failed ✗'; btn.classList.add('error'); setTimeout(function() { btn.textContent = 'Save'; btn.className = 'save-btn'; }, 3000); }
+      else { btn.textContent = 'Save'; }
+    }
+
+    // ── Delete ──
+    async function deleteCurrentNote() {
+      if (!currentRecord || !supabaseClient) return;
+      if (!confirm('Delete all notes for ' + currentTicker + '?')) return;
+      var result = await supabaseClient.from('stock_notes').delete().eq('id', currentRecord.id);
+      if (result.error) { showSaveStatus('error', 'Delete failed'); return; }
+      removeFromRecent(currentTicker);
+      goHome();
+    }
+
+    // ── Status ──
+    function showSaveStatus(type, msg) {
+      var el = document.getElementById('saveStatus');
+      el.className = 'save-status ' + type;
+      if (type === 'saving') el.textContent = 'Saving...';
+      else if (type === 'saved') el.textContent = msg || 'Saved';
+      else if (type === 'error') el.textContent = msg || 'Error';
+      else if (type === 'loading') el.textContent = 'Loading...';
+      if (type === 'saved') {
+        setTimeout(function() { if (el.textContent === (msg || 'Saved')) el.textContent = ''; }, 2000);
+      }
+    }
+
+    // ── Recent tickers ──
+    function getRecent() {
+      try { return JSON.parse(localStorage.getItem('recent_tickers') || '[]'); } catch(e) { return []; }
+    }
+    function addToRecent(ticker) {
+      var recent = getRecent().filter(function(t) { return t !== ticker; });
+      recent.unshift(ticker);
+      if (recent.length > 10) recent = recent.slice(0, 10);
+      localStorage.setItem('recent_tickers', JSON.stringify(recent));
+    }
+    function removeFromRecent(ticker) {
+      var recent = getRecent().filter(function(t) { return t !== ticker; });
+      localStorage.setItem('recent_tickers', JSON.stringify(recent));
+    }
+    function loadRecentTickers() {
+      var container = document.getElementById('recentTickers');
+      var recent = getRecent();
+      container.innerHTML = recent.length
+        ? '<span style="font-size:12px;color:#5f6368;width:100%;text-align:center;margin-bottom:4px;">Recent:</span>' +
+          recent.map(function(t) { return '<div class="recent-ticker" onclick="performSearch(\'' + t + '\')">' + t + '</div>'; }).join('')
+        : '';
+    }
+
+    // ── All tickers ──
+    async function loadAllTickers() {
+      if (!supabaseClient) return;
+      var result = await supabaseClient.from('stock_notes').select('ticker').order('ticker');
+      if (result.error || !result.data) return;
+      var container = document.getElementById('tickerList');
+      container.innerHTML = result.data.map(function(d) {
+        return '<div class="ticker-chip ' + (d.ticker === currentTicker ? 'active' : '') + '" onclick="performSearch(\'' + d.ticker + '\')">' + d.ticker + '</div>';
+      }).join('');
+    }
+
+    // ── Rich text ──
+    function execCmd(cmd, val) {
+      if (cmd === 'formatBlock') document.execCommand(cmd, false, '<' + val + '>');
+      else document.execCommand(cmd, false, val || null);
+      document.getElementById('noteContent').focus();
+      debouncedSave();
+    }
+
+    // ── Font size ──
+    function changeFontSize(size) {
+      var noteEl = document.getElementById('noteContent');
+      noteEl.style.fontSize = size + 'px';
+      localStorage.setItem('note_font_size', size);
+    }
+
+    // Restore saved font size preference on load
+    (function restoreFontSize() {
+      var saved = localStorage.getItem('note_font_size');
+      if (saved) {
+        document.getElementById('noteContent').style.fontSize = saved + 'px';
+        document.getElementById('fontSizeSelect').value = saved;
+      }
+    })();
+  </script>
+</body>
+</html>
